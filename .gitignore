@@ -1,0 +1,7 @@
+node_modules/
+dist/
+.env.local
+*.secret.local
+build/
+.dart_tool/
+predictions.csv

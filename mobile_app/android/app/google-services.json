@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "188979504122",
+    "project_id": "connectinglives-2c99d",
+    "storage_bucket": "connectinglives-2c99d.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:188979504122:android:7d55ced9185f3e9b37fa43",
+        "android_client_info": {
+          "package_name": "pk.edu.usa.connecting_lives"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBsJNUk2TAsmeMldnvCPVv3R8DCP8Lxx_g"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

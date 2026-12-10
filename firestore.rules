@@ -1,0 +1,102 @@
+rules_version = '2';
+
+// Connecting Lives - Firestore security rules
+// Roles live in users/{uid}.role : "family" | "inmate" | "admin"
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function userDoc() { return /databases/$(database)/documents/users/$(request.auth.uid); }
+    function hasProfile() { return signedIn() && exists(userDoc()); }
+    function me() { return get(userDoc()).data; }
+    function isAdmin() { return hasProfile() && me().role == 'admin'; }
+    function isFamily() { return hasProfile() && me().role == 'family'; }
+    function isInmate() { return hasProfile() && me().role == 'inmate'; }
+    function myEmail() { return request.auth.token.email.lower(); }
+
+    // ---------------------------------------------------------------- users
+    match /users/{uid} {
+      allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
+
+      // A person can only create their own FAMILY profile.
+      // Inmate and admin profiles are created by an admin.
+      allow create: if isAdmin()
+        || (signedIn() && request.auth.uid == uid
+            && request.resource.data.role == 'family'
+            && !('inmateId' in request.resource.data));
+
+      // Users may edit their own profile but never their role / inmate link.
+      allow update: if isAdmin()
+        || (signedIn() && request.auth.uid == uid
+            && !request.resource.data.diff(resource.data).affectedKeys()
+                 .hasAny(['role', 'inmateId', 'email']));
+
+      allow delete: if isAdmin();
+    }
+
+    // -------------------------------------------------------------- inmates
+    match /inmates/{inmateId} {
+      allow read: if isAdmin()
+        || (isFamily() && myEmail() in resource.data.authorisedFamilyEmails)
+        || (isInmate() && me().inmateId == inmateId);
+      allow write: if isAdmin();
+    }
+
+    // ------------------------------------------------------------- messages
+    match /messages/{messageId} {
+      // Admin sees everything. Family sees what they sent.
+      // Inmate sees ONLY approved messages addressed to them.
+      allow read: if isAdmin()
+        || (signedIn() && resource.data.senderId == request.auth.uid)
+        || (isInmate()
+            && resource.data.status == 'approved'
+            && resource.data.inmateId == me().inmateId);
+
+      // Family can send only to inmates who authorised their email,
+      // and every message starts as "pending".
+      allow create: if isFamily()
+        && request.resource.data.senderId == request.auth.uid
+        && request.resource.data.status == 'pending'
+        && request.resource.data.text is string
+        && request.resource.data.text.size() > 0
+        && request.resource.data.text.size() <= 2000
+        && myEmail() in get(/databases/$(database)/documents/inmates/$(request.resource.data.inmateId)).data.authorisedFamilyEmails
+        && request.resource.data.keys().hasOnly([
+             'senderId', 'senderName', 'senderEmail', 'inmateId', 'inmateName',
+             'text', 'imageUrl', 'imagePath', 'status', 'createdAt']);
+
+      // Only an admin can change the status (approve / reject) or add a remark.
+      // The AI Cloud Function uses the Admin SDK and is not limited by rules,
+      // but the AI itself never approves or rejects.
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(['status', 'adminRemark', 'decidedAt', 'decidedBy']);
+
+      allow delete: if false;
+    }
+
+    // ------------------------------------------- AI results (admin only)
+    match /ai_analysis/{messageId} {
+      allow read, write: if isAdmin();
+    }
+
+    // -------------------------------------- admin decisions (add-only)
+    match /decisions/{messageId} {
+      allow read: if isAdmin();
+      allow create: if isAdmin() && request.resource.data.adminId == request.auth.uid;
+      allow update, delete: if false;
+    }
+
+    // ---------------------------------------- activity logs (add-only)
+    match /activity_logs/{logId} {
+      allow create: if signedIn() && request.resource.data.actorId == request.auth.uid;
+      allow read: if isAdmin();
+      allow update, delete: if false;
+    }
+
+    // ---------------------------------- AI rules editable by the jail
+    match /settings/{docId} {
+      allow read, write: if isAdmin();
+    }
+  }
+}

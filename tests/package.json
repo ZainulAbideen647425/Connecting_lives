@@ -1,0 +1,7 @@
+{
+  "name": "connecting-lives-emulator-tests",
+  "private": true,
+  "type": "module",
+  "scripts": { "test": "node emulator_test.mjs" },
+  "dependencies": { "firebase": "^13.5.0", "firebase-admin": "^14.6.0" }
+}
