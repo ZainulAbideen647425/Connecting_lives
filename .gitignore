@@ -5,3 +5,6 @@ dist/
 build/
 .dart_tool/
 predictions.csv
+*.log
+local.properties
+.flutter-plugins-dependencies

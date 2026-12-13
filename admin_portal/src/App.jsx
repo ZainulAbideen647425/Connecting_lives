@@ -8,6 +8,7 @@ import Inmates from "./pages/Inmates.jsx";
 import Users from "./pages/Users.jsx";
 import Logs from "./pages/Logs.jsx";
 import AiRules from "./pages/AiRules.jsx";
+import { Icon } from "./icons.jsx";
 
 export default function App() {
   const [user, setUser] = useState(undefined); // undefined = loading
@@ -36,19 +37,24 @@ export default function App() {
     <BrowserRouter>
       <div className="layout">
         <aside className="sidebar">
-          <h2>Connecting Lives</h2>
-          <p className="muted small">Admin / Supervisor Portal</p>
-          <nav>
-            <NavLink to="/" end>Dashboard</NavLink>
-            <NavLink to="/inmates">Inmates</NavLink>
-            <NavLink to="/users">Users</NavLink>
-            <NavLink to="/logs">Activity logs</NavLink>
-            <NavLink to="/ai-rules">AI rules</NavLink>
+          <Brand />
+          <nav className="nav-group" aria-label="Menu">
+            <div className="nav-title">MENU</div>
+            <NavLink to="/" end><Icon name="grid" />Review Dashboard</NavLink>
+            <NavLink to="/inmates"><Icon name="user" />Inmates</NavLink>
+            <NavLink to="/users"><Icon name="users" />Users</NavLink>
           </nav>
-          <div className="sidebar-footer">
-            <div className="small">{user.email}</div>
+          <nav className="nav-group" aria-label="Moderation">
+            <div className="nav-title">MODERATION</div>
+            <NavLink to="/ai-rules"><Icon name="shield" />AI Rules</NavLink>
+            <NavLink to="/logs"><Icon name="list" />Activity Logs</NavLink>
+          </nav>
+          <div className="promo">
+            <div className="brand-logo" style={{ width: 30, height: 30, borderRadius: 8 }}><Icon name="star" size={16} /></div>
+            <div className="promo-title">AI agent screening</div>
+            <p>Every message gets an AI risk score before review. The score is advice only, you decide.</p>
             <button
-              className="btn secondary"
+              className="btn"
               onClick={async () => {
                 await logAction("logout", user.uid);
                 await signOut(auth);
@@ -59,6 +65,7 @@ export default function App() {
           </div>
         </aside>
         <main className="content">
+          <TopBar user={user} />
           <Routes>
             <Route path="/" element={<Dashboard />} />
             <Route path="/inmates" element={<Inmates />} />
@@ -70,6 +77,37 @@ export default function App() {
         </main>
       </div>
     </BrowserRouter>
+  );
+}
+
+function TopBar({ user }) {
+  const [dark, setDark] = useState(() => localStorage.getItem("cl-theme") === "dark");
+  useEffect(() => {
+    document.documentElement.dataset.theme = dark ? "dark" : "light";
+    localStorage.setItem("cl-theme", dark ? "dark" : "light");
+  }, [dark]);
+  const today = new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+  const name = user.displayName || user.email.split("@")[0];
+  return (
+    <div className="topbar">
+      <div className="date">{today}</div>
+      <div className="topbar-right">
+        <button className="icon-btn" onClick={() => setDark(!dark)} aria-label={dark ? "Switch to light mode" : "Switch to dark mode"} title="Dark mode">
+          <Icon name="moon" />
+        </button>
+        <div className="avatar">{name.slice(0, 2)}</div>
+        <div className="who"><b>{name}</b><span className="muted small">Admin / Supervisor</span></div>
+      </div>
+    </div>
+  );
+}
+
+function Brand() {
+  return (
+    <div className="brand">
+      <div className="brand-logo"><Icon name="heart" size={22} /></div>
+      <div className="brand-name">Connecting<br />Lives</div>
+    </div>
   );
 }
 
@@ -96,8 +134,9 @@ function Login() {
   return (
     <div className="center">
       <form className="card login" onSubmit={submit}>
-        <h1>Connecting Lives</h1>
-        <p className="muted">Admin / Supervisor Portal</p>
+        <Brand />
+        <h1>Welcome back</h1>
+        <p className="muted">Admin / Supervisor Portal. Log in to review messages.</p>
         <label>Email<input value={email} onChange={(e) => setEmail(e.target.value)} type="email" required /></label>
         <label>Password<input value={password} onChange={(e) => setPassword(e.target.value)} type="password" required /></label>
         {error && <p className="error">{error}</p>}

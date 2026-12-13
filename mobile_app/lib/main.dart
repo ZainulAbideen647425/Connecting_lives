@@ -33,14 +33,7 @@ class ConnectingLivesApp extends StatelessWidget {
       builder: (context, lang, _) => MaterialApp(
         title: 'Connecting Lives',
         debugShowCheckedModeBanner: false,
-        theme: ThemeData(
-          colorScheme: ColorScheme.fromSeed(seedColor: brandColor),
-          appBarTheme: const AppBarTheme(
-            backgroundColor: brandColor,
-            foregroundColor: Colors.white,
-          ),
-          inputDecorationTheme: const InputDecorationTheme(border: OutlineInputBorder()),
-        ),
+        theme: buildAppTheme(),
         // Urdu is written right-to-left.
         builder: (context, child) => Directionality(
           textDirection: lang == 'ur' ? TextDirection.rtl : TextDirection.ltr,
@@ -63,7 +56,7 @@ class AuthGate extends StatelessWidget {
       builder: (context, snap) {
         if (snap.connectionState == ConnectionState.waiting) return const Loading();
         final user = snap.data;
-        if (user == null) return const LoginScreen();
+        if (user == null) return const OnboardingGate();
         return StreamBuilder<AppUser?>(
           stream: AppService.instance.watchProfile(user.uid),
           builder: (context, p) {
