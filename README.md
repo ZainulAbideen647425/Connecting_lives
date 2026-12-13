@@ -1,5 +1,12 @@
 # Connecting Lives: AI-Powered Secure Jail Communication System
 
+> **UI update (10 Dec 2026): green card design.** Admin portal: new sidebar, KPI cards, risk pie,
+> messages-per-month chart, messages-by-jail card, risk chips, highlighted watch words, quick rejection
+> reasons, keyboard shortcuts (A approve, R reject, Esc close) and dark mode. Mobile app: green theme,
+> 3 onboarding screens on first launch, new home cards, chat-style history with status pills and
+> remarks, sending guidelines, and a kiosk-style inmate tablet with a Read aloud button.
+> New Flutter packages: `shared_preferences` and `flutter_tts` (run `flutter pub get`).
+
 Final Year Project, BS Software Engineering, University of South Asia.
 
 This folder contains the whole system described in the proposal:

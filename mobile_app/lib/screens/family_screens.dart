@@ -79,39 +79,127 @@ class _InmatesTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final firstName = user.name.trim().split(' ').first;
     return StreamBuilder<List<Inmate>>(
       stream: AppService.instance.watchMyInmates(user.email),
       builder: (context, snap) {
-        if (snap.hasError) return Center(child: Text(friendlyError(snap.error!)));
-        if (!snap.hasData) return const Center(child: CircularProgressIndicator());
-        final list = snap.data!;
-        if (list.isEmpty) {
-          return Center(
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Text(tr('no_inmates'), textAlign: TextAlign.center),
+        final header = Container(
+          width: double.infinity,
+          padding: const EdgeInsets.fromLTRB(20, 4, 20, 56),
+          decoration: const BoxDecoration(
+            color: brandColor,
+            borderRadius: BorderRadius.vertical(bottom: Radius.circular(28)),
+          ),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('${tr('hello')}, $firstName', style: const TextStyle(color: Color(0xFFB9DCC5), fontSize: 14)),
+            const SizedBox(height: 4),
+            Text(tr('home_title'),
+                style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w700, height: 1.3)),
+          ]),
+        );
+        final List<Widget> body;
+        if (snap.hasError) {
+          body = [_Panel(child: Text(friendlyError(snap.error!)))];
+        } else if (!snap.hasData) {
+          body = [const _Panel(child: Center(child: CircularProgressIndicator()))];
+        } else if (snap.data!.isEmpty) {
+          body = [
+            _Panel(
+              child: Column(children: [
+                const Icon(Icons.person_search_outlined, size: 48, color: brandMid),
+                const SizedBox(height: 10),
+                Text(tr('no_inmates'), textAlign: TextAlign.center, style: const TextStyle(height: 1.5)),
+              ]),
             ),
-          );
+          ];
+        } else {
+          body = [for (final i in snap.data!) _InmateCard(user: user, inmate: i)];
         }
         return ListView(
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.only(bottom: 96),
           children: [
-            for (final i in list)
-              Card(
-                child: ListTile(
-                  leading: const CircleAvatar(child: Icon(Icons.person)),
-                  title: Text(i.name),
-                  subtitle: Text('${i.inmateNumber} · ${tr('jail')}: ${i.jail} ${i.block}'),
-                  trailing: const Icon(Icons.edit_note),
-                  onTap: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(builder: (_) => ComposeScreen(user: user, preselected: i)),
-                  ),
+            Stack(clipBehavior: Clip.none, children: [
+              header,
+              Padding(
+                padding: const EdgeInsets.only(top: 96),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Column(children: body),
                 ),
               ),
+            ]),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+              child: Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(color: const Color(0xFFFFF8E6), borderRadius: BorderRadius.circular(16)),
+                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  const Icon(Icons.info_outline, color: Color(0xFF5C4410), size: 20),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(tr('review_tip'),
+                        style: const TextStyle(color: Color(0xFF5C4410), fontSize: 13, height: 1.5)),
+                  ),
+                ]),
+              ),
+            ),
           ],
         );
       },
+    );
+  }
+}
+
+class _Panel extends StatelessWidget {
+  final Widget child;
+  const _Panel({required this.child});
+  @override
+  Widget build(BuildContext context) => Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(20),
+          boxShadow: const [BoxShadow(color: Color(0x1A0B4A26), blurRadius: 20, offset: Offset(0, 6))],
+        ),
+        child: child,
+      );
+}
+
+class _InmateCard extends StatelessWidget {
+  final AppUser user;
+  final Inmate inmate;
+  const _InmateCard({required this.user, required this.inmate});
+  @override
+  Widget build(BuildContext context) {
+    final i = inmate;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: _Panel(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(children: [
+            InitialsAvatar(i.name),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(i.name, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: inkColor)),
+                const SizedBox(height: 2),
+                Text('${i.inmateNumber} · ${i.jail}${i.block.isEmpty ? '' : ' · ${i.block}'}',
+                    style: const TextStyle(color: mutedInk, fontSize: 13)),
+              ]),
+            ),
+          ]),
+          const SizedBox(height: 14),
+          FilledButton.icon(
+            icon: const Icon(Icons.chat_bubble_outline, size: 18),
+            label: Text(tr('write_to')),
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => ComposeScreen(user: user, preselected: i)),
+            ),
+          ),
+        ]),
+      ),
     );
   }
 }
@@ -136,20 +224,76 @@ class _HistoryTab extends StatelessWidget {
           itemCount: list.length,
           itemBuilder: (context, i) {
             final m = list[i];
-            return Card(
-              child: ListTile(
-                title: Text('${tr('to')}: ${m.inmateName}'),
-                subtitle: Text(m.text, maxLines: 2, overflow: TextOverflow.ellipsis),
-                trailing: StatusChip(m.status),
+            return _MessageBubble(message: m);
+          },
+        );
+      },
+    );
+  }
+}
+
+/// One sent message as a chat bubble with its status pill.
+class _MessageBubble extends StatelessWidget {
+  final Message message;
+  const _MessageBubble({required this.message});
+  @override
+  Widget build(BuildContext context) {
+    final m = message;
+    final rejected = m.status == 'rejected' && (m.adminRemark ?? '').isNotEmpty;
+    return Align(
+      alignment: AlignmentDirectional.centerEnd,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 520),
+        child: Padding(
+          padding: const EdgeInsets.only(bottom: 14, left: 28),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+            Material(
+              color: Colors.white,
+              borderRadius: const BorderRadiusDirectional.only(
+                topStart: Radius.circular(18),
+                topEnd: Radius.circular(18),
+                bottomStart: Radius.circular(18),
+                bottomEnd: Radius.circular(4),
+              ).resolve(Directionality.of(context)),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(18),
                 onTap: () => Navigator.push(
                   context,
                   MaterialPageRoute(builder: (_) => MessageDetailScreen(message: m, showStatus: true)),
                 ),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text('${tr('to')}: ${m.inmateName}',
+                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: brandMid)),
+                    const SizedBox(height: 4),
+                    Text(m.text, maxLines: 4, overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 14, height: 1.5, color: inkColor)),
+                  ]),
+                ),
               ),
-            );
-          },
-        );
-      },
+            ),
+            const SizedBox(height: 6),
+            Row(mainAxisSize: MainAxisSize.min, children: [
+              Text(formatDate(m.createdAt), style: const TextStyle(fontSize: 11, color: mutedInk)),
+              const SizedBox(width: 8),
+              StatusChip(m.status),
+            ]),
+            if (rejected)
+              Container(
+                margin: const EdgeInsets.only(top: 6),
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFFF1F1),
+                  border: Border.all(color: const Color(0xFFF5C2C2)),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Text('${tr('remark')}: ${m.adminRemark}',
+                    style: const TextStyle(fontSize: 13, height: 1.45, color: Color(0xFF7F1D1D))),
+              ),
+          ]),
+        ),
+      ),
     );
   }
 }
@@ -241,6 +385,21 @@ class _ComposeScreenState extends State<ComposeScreen> {
             },
           ),
           const SizedBox(height: 16),
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(color: brandMint, borderRadius: BorderRadius.circular(14)),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Icon(Icons.shield_outlined, color: brandColor, size: 20),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text.rich(TextSpan(children: [
+                  TextSpan(text: '${tr('guidelines_title')}: ', style: const TextStyle(fontWeight: FontWeight.w700)),
+                  TextSpan(text: tr('guidelines_body')),
+                ]), style: const TextStyle(fontSize: 13, height: 1.5, color: brandColor)),
+              ),
+            ]),
+          ),
+          const SizedBox(height: 16),
           TextField(
             controller: _text,
             maxLines: 8,
@@ -287,21 +446,36 @@ class MessageDetailScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: Text(tr('message'))),
       body: ListView(padding: const EdgeInsets.all(16), children: [
-        if (showStatus) Row(children: [Text('${tr('status')}: '), StatusChip(m.status)]),
+        if (showStatus) ...[
+          Row(children: [Text('${tr('status')}: '), StatusChip(m.status)]),
+          const SizedBox(height: 12),
+        ],
         Text(showStatus ? '${tr('to')}: ${m.inmateName}' : '${tr('from')}: ${m.senderName}',
             style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-        Text('${tr('sent_on')}: ${formatDate(m.createdAt)}', style: const TextStyle(color: Colors.grey)),
-        const Divider(height: 24),
-        SelectableText(m.text, style: const TextStyle(fontSize: 17, height: 1.5)),
+        Text('${tr('sent_on')}: ${formatDate(m.createdAt)}', style: const TextStyle(color: mutedInk)),
+        const SizedBox(height: 16),
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18)),
+          child: SelectableText(m.text, style: const TextStyle(fontSize: 17, height: 1.6)),
+        ),
         if (m.imageUrl != null) ...[
           const SizedBox(height: 16),
           ClipRRect(borderRadius: BorderRadius.circular(8), child: Image.network(m.imageUrl!)),
         ],
         if (showStatus && (m.adminRemark ?? '').isNotEmpty) ...[
           const SizedBox(height: 16),
-          Card(
-            color: Colors.amber.shade50,
-            child: ListTile(title: Text(tr('remark')), subtitle: Text(m.adminRemark!)),
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: m.status == 'rejected' ? const Color(0xFFFFF1F1) : brandMint,
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(tr('remark'), style: const TextStyle(fontWeight: FontWeight.w700)),
+              const SizedBox(height: 4),
+              Text(m.adminRemark!, style: const TextStyle(height: 1.5)),
+            ]),
           ),
         ],
       ]),
@@ -323,7 +497,21 @@ class _ProfileTabState extends State<ProfileTab> {
   @override
   Widget build(BuildContext context) {
     return ListView(padding: const EdgeInsets.all(16), children: [
-      ListTile(leading: const Icon(Icons.email_outlined), title: Text(widget.user.email)),
+      Container(
+        padding: const EdgeInsets.all(18),
+        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20)),
+        child: Row(children: [
+          InitialsAvatar(widget.user.name),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(widget.user.name, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+              Text(widget.user.email, style: const TextStyle(color: mutedInk)),
+            ]),
+          ),
+        ]),
+      ),
+      const SizedBox(height: 8),
       if (widget.user.cnic.isNotEmpty)
         ListTile(leading: const Icon(Icons.badge_outlined), title: Text(widget.user.cnic)),
       const SizedBox(height: 8),
